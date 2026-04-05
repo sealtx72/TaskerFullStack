@@ -1,0 +1,133 @@
+﻿@page "/taskerDb"
+@using System.Text.Json
+@using System.Text.Json.Serialization
+@using Microsoft.AspNetCore.Authorization
+@inject IJSRuntime JS;
+@inject HttpClient Http;
+@rendermode InteractiveWebAssembly
+
+@attribute [Authorize]
+
+<div class="d-flex align-items-center justify-content-center mt-5">
+    <div class=" task p-5">
+        <div class="p-2 text-center mb-3">
+            <img src="/images/Tasker_600.png" width="300" class="img-fluid" />
+        </div>
+        <div>
+            <EditForm Model="ti" OnValidSubmit="addTasks">
+                <div class="d-flex flex-row gap-2">
+                    <DataAnnotationsValidator />
+                    <InputText @ref="textBoxTask" class="form-control" placeholder="Enter a task" @bind-Value="ti.Name" />
+                    <button type="submit" class="btn btn-primary">Add</button>
+                </div>
+                <div>
+                    <ValidationMessage For="() => ti.Name" />
+                </div>
+            </EditForm>
+        </div>
+        <hr />
+        <div class="vstack">
+            @foreach(var lineItem in taskList)
+            {
+                <TaskerLine Item="lineItem" OnDeleteCallBack="@deleteTask" OnCompleteCallback="@updateTask"/>
+            }
+
+        </div>
+    </div>
+</div>
+
+@code {
+    private TaskerItem ti = new();
+    private List<TaskerItem> taskList = new();
+    private InputText? textBoxTask { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        //load the itmes from local storage
+        //await LoadListAsync();
+    }
+    //to Focus on the textbox
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await textBoxTask!.Element!.Value.FocusAsync();
+            await LoadListAsync();
+            StateHasChanged();
+        }
+    }
+
+    private async Task addTasks()
+    {
+        ti.Id = Guid.NewGuid();
+        try
+        {
+            HttpResponseMessage response = await Http.PostAsJsonAsync("api/TaskerItem", ti);
+
+            //reset the form
+            ti = new();
+
+            await LoadListAsync();
+
+        }
+        catch
+        {
+            // Handle exception
+            await textBoxTask!.Element!.Value.FocusAsync();
+        }
+    }
+
+    private async Task deleteTask(TaskerItem item)
+    {
+        try
+        {
+            string route = $"api/TaskerItem/{item.Id}";
+            HttpResponseMessage response = await Http.DeleteAsync(route);
+            response.EnsureSuccessStatusCode();
+            await LoadListAsync();
+        }
+        catch
+        {
+            // Handle exception
+            throw;
+        }
+    }
+
+    private async Task LoadListAsync()
+    {
+        try
+        {
+            HttpResponseMessage response = await Http.GetAsync("api/TaskerItem");
+            response.EnsureSuccessStatusCode();
+
+            //convert the json to a list of taskerItem
+
+            taskList = await response.Content.ReadFromJsonAsync<List<TaskerItem>>() ?? [];
+            StateHasChanged();
+        }
+        catch (Exception ex)
+        {
+            // Handle exception
+            taskList = new();
+        }
+    }
+
+    private async Task updateTask(TaskerItem item)
+    {
+        try
+        {
+            string route = $"api/TaskerItem/{item.Id}";
+
+            HttpResponseMessage response = await Http.PutAsJsonAsync(route, item);
+            response.EnsureSuccessStatusCode();
+
+            await LoadListAsync();
+
+        }
+        catch
+        {
+            // Handle exception
+            throw;
+        }
+    }
+}

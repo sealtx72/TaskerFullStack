@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="TaskerFullStack.Client/TaskerFullStack.Client.csproj" />
+  <Project Path="TaskerFullStack/TaskerFullStack.csproj" />
+</Solution>
